@@ -32,6 +32,13 @@ def submit_action(db, round_id, visit_id, ticket_id, action_code, request_id):
     if (position.release_id, position.page_id) != (ticket.release_id, ticket.page_id):
         raise GuideError(409, 'ticket_position_conflict', ticket_id=ticket_id)
 
+    from desk.fixtures import is_fixture_round, load_offer
+    if is_fixture_round(db, round_id):
+        offer = load_offer(db, ticket_id)
+        if offer is None or action_code not in offer['allowed_actions']:
+            raise GuideError(409, 'action_not_granted', ticket_id=ticket_id,
+                             action_code=action_code)
+
     release = load_release(db, ticket.release_id)
     source = lookup_frozen_page(release, ticket.page_id)
     target = dict(source.actions).get(action_code)

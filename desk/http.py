@@ -12,6 +12,7 @@ from attendance.enrol import arrive, init_visit_tables
 from attendance.roster import init_roster_tables, register_roster
 from content.drafts import draft, init_draft_tables
 from desk.advance import submit_action
+from desk.fixtures import fixture_offer, init_fixture_tables
 from desk.issue import fetch_page, init_ticket_tables
 from desk.journal import init_journal_tables
 from desk.receipts import init_receipt_tables
@@ -27,17 +28,18 @@ from release.readback import load_release
 _WRITES = {
     'draft': (draft, ('draft_id', 'prompts', 'pages', 'actions')),
     'publish_release': (publish_release, ('draft_id', 'entry_page_id', 'terminal_page_ids')),
-    'open_round': (open_round, ('round_id', 'release_id', 'roster_id')),
+    'open_round': (open_round, ('round_id', 'release_id', 'roster_id', 'page_fixtures')),
     'arrive': (arrive, ('round_id', 'entry_id')),
     'fetch_page': (fetch_page, ('round_id', 'visit_id')),
     'submit_action': (submit_action, ('round_id', 'visit_id', 'ticket_id', 'action_code', 'request_id')),
+    'fixture_offer': (fixture_offer, ('round_id', 'visit_id', 'ticket_id', 'action_codes')),
     'depart': (depart, ('round_id', 'visit_id')),
     'seal_record': (seal_record, ('round_id', 'request_id')),
 }
 _READS = {'read_record': (read_record, ('record_id',))}
 _TABLES = (init_draft_tables, init_release_tables, init_roster_tables, init_activity_tables,
-           init_visit_tables, init_round_tables, init_ticket_tables, init_journal_tables,
-           init_receipt_tables, init_record_tables)
+           init_visit_tables, init_round_tables, init_fixture_tables, init_ticket_tables,
+           init_journal_tables, init_receipt_tables, init_record_tables)
 _MAX_BODY = 1024 * 1024
 
 
@@ -64,9 +66,21 @@ def dispatch_request(database, operation, payload):
     else:
         raise GuideError(404, 'operation_not_found')
 
-    require_fields(payload, fields)
+    if operation == 'open_round':
+        if not isinstance(payload, dict):
+            raise GuideError(400, 'invalid_object', field='body')
+        required = tuple(field for field in fields if field != 'page_fixtures')
+        missing = sorted(set(required) - payload.keys())
+        extra = sorted(payload.keys() - set(fields))
+        if missing or extra:
+            raise GuideError(400, 'invalid_fields', field='body', missing=missing, extra=extra)
+        arguments = dict(payload)
+        arguments.setdefault('page_fixtures', None)
+    else:
+        require_fields(payload, fields)
+        arguments = payload
     with transaction(database) as db:
-        return function(db, **payload)
+        return function(db, **arguments)
 
 
 class GuideServer(ThreadingHTTPServer):

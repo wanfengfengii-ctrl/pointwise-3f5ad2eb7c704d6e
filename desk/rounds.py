@@ -37,13 +37,16 @@ def init_round_tables(db):
     ''')
 
 
-def open_round(db, round_id, release_id, roster_id):
+def open_round(db, round_id, release_id, roster_id, page_fixtures=None):
     require_name(round_id, 'round_id')
     require_id(release_id, 'release_id')
     require_name(roster_id, 'roster_id')
     release = load_release(db, release_id)
     activity = open_activity(db, round_id, roster_id)
     db.execute('INSERT INTO guide_rounds VALUES (?, ?)', (round_id, release_id))
+    if page_fixtures is not None:
+        from desk.fixtures import validate_page_fixtures
+        validate_page_fixtures(db, round_id, release, roster_id, page_fixtures)
     return {'round_id': activity.round_id, 'release_id': release_id, 'roster_id': activity.roster_id,
             'entry_page_id': release.entry_page_id}
 

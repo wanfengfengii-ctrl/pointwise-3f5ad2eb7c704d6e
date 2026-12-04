@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -214,7 +215,10 @@ def main():
     parser.add_argument("--host", choices=("127.0.0.1",), default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--db", type=Path, default=Path("workday.sqlite3"))
+    parser.add_argument("--policy", choices=("first_safe", "all_safe"), default="first_safe",
+                        help="馆方统一公布的签单口径")
     args = parser.parse_args()
+    os.environ.setdefault("FIXTURE_POLICY", args.policy)
     if args.mode == "serve":
         initialize_site(args.db, EXAMPLES / "fixed_route.json")
         add_pair(args.db)

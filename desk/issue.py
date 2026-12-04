@@ -5,7 +5,6 @@ from desk.rounds import load_round, read_journey_position, start_journey
 from guide_contract import GuideError, require_id, require_name
 from release.readback import load_release, lookup_frozen_page
 
-
 @dataclass(frozen=True)
 class OperationTicket:
     ticket_id: int
@@ -60,6 +59,17 @@ def consume_ticket(db, ticket_id):
         raise GuideError(409, 'ticket_consumed', ticket_id=ticket_id)
 
 
+def _offer_payload(db, round_id, ticket):
+    from desk.fixtures import is_fixture_round, load_offer
+    if not is_fixture_round(db, round_id):
+        return {}
+    offer = None if ticket is None else load_offer(db, ticket.ticket_id)
+    if offer is not None:
+        offer = {'ticket_id': offer['ticket_id'], 'policy': offer['policy'],
+                 'allowed_actions': offer['allowed_actions']}
+    return {'offer': offer}
+
+
 def fetch_page(db, round_id, visit_id):
     require_name(round_id, 'round_id')
     require_id(visit_id, 'visit_id')
@@ -80,4 +90,5 @@ def fetch_page(db, round_id, visit_id):
             ''', (round_id, visit_id, position.release_id, position.page_id))
             ticket = load_ticket(db, cursor.lastrowid)
     return {'round_id': round_id, 'visit_id': visit_id, 'release_id': position.release_id,
-            'page': page.as_dict(), 'ticket': None if ticket is None else asdict(ticket)}
+            'page': page.as_dict(), 'ticket': None if ticket is None else asdict(ticket),
+            **_offer_payload(db, round_id, ticket)}
